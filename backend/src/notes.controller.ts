@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  InternalServerErrorException,
   NotFoundException,
   Param,
   Post,
@@ -19,18 +20,23 @@ import { DbService } from './db.service';
 export class NotesController {
   constructor(private db: DbService) {}
 
-  // Notițele mele, cu căutare după titlu
+  // Notițele mele, cu căutare după titlu (Varianta 10: titlu, max 100 caractere)
   @Get()
   async list(@Req() req, @Query('search') search = '') {
+    const term = typeof search === 'string' ? search : '';
+    if (term.length > 100) {
+      throw new BadRequestException('Textul de căutare nu poate depăși 100 de caractere');
+    }
     try {
       const result = await this.db.query(
         `SELECT id, title, content, is_public, created_at FROM notes
-         WHERE user_id = ${req.user.sub} AND title ILIKE '%${search}%'
+         WHERE user_id = $1 AND title ILIKE $2
          ORDER BY id DESC`,
+        [req.user.sub, `%${term}%`],
       );
       return result.rows;
-    } catch (err) {
-      throw new BadRequestException(err.message);
+    } catch {
+      throw new InternalServerErrorException('Eroare la încărcarea notițelor');
     }
   }
 
@@ -59,7 +65,12 @@ export class NotesController {
 
   @Post()
   async create(@Req() req, @Body() body: { title: string; content: string; isPublic?: boolean }) {
-    if (!body.title || !body.content) {
+    if (
+      typeof body?.title !== 'string' ||
+      typeof body?.content !== 'string' ||
+      !body.title ||
+      !body.content
+    ) {
       throw new BadRequestException('Completează titlul și conținutul');
     }
     const result = await this.db.query(
