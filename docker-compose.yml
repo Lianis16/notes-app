@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
@@ -11,6 +12,7 @@ services:
 
   api:
     build: ./backend
+    restart: unless-stopped
     depends_on:
       - db
     env_file: .env
@@ -19,10 +21,11 @@ services:
 
   web:
     build: ./frontend
+    restart: unless-stopped
     depends_on:
       - api
     ports:
-      - "8090:80"
+      - "127.0.0.1:8090:80"
 
 volumes:
   db-data:
